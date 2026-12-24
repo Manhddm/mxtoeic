@@ -1,0 +1,280 @@
+// Lộ trình 30 ngày + bài học Feynman. app.js gọi window.moLoTrinh(el) khi mở #plan.
+// Dữ liệu nằm trong trường "plan" của toeic-study-v1 để đi cùng tiến độ sẵn có.
+(() => {
+  const KHOA = "toeic-study-v1";
+  const PART = (n) => "part-" + n;
+  const de = (chu, phut) => ({ chu, phut, href: "#exams" });
+  const chep = { chu: "Nghe chép 2 đoạn, đọc to theo từng câu", phut: 20, href: "#dictation" };
+  const cauSai = { chu: "Sổ câu sai: tự giảng vì sao đáp án đúng, vì sao mình chọn sai", phut: 30, href: "#mistakes" };
+  const vaLoi = { chu: "Vá hết danh sách lỗ hổng bên dưới", phut: 25 };
+  const deNgoai = de("Thi thử một đề CHƯA làm, lấy ở mục “Đề từ các nguồn chính thức”, bấm giờ", 125);
+  const yeuNhat = (phut) => ({ chu: "Luyện Part đang thấp nhất trong bảng Profiler", phut, href: "#exams" });
+
+  // 30 ngày × 20 từ = đúng 600 từ của kho; 29 chủ điểm ngữ pháp + 7 Part đều xuất hiện một lần.
+  const NGAY = [
+    ["Đo trước khi tối ưu", [], [de("Làm đề đầy đủ, có thời gian. Đây là điểm xuất phát, sai nhiều cũng không sao", 120)]],
+    ["Kiểu dữ liệu của câu", [PART(5), "word-class", "agreement"], [cauSai]],
+    ["Scene view", [PART(1), "present-simple", "present-continuous"], [de("Luyện Part 1 (6 câu)", 8), chep]],
+    ["Đọc log quá khứ, hẹn giờ tương lai", ["past-simple", "future"], [chep, cauSai]],
+    ["Hỏi đúng kiểu, trả đúng kiểu", [PART(2), "articles", "countability"], [de("Luyện Part 2 (25 câu)", 15)]],
+    ["Tham chiếu và tọa độ", ["pronouns", "prepositions-time", "prepositions-place"], [chep]],
+    ["Boss tuần 1", [], [vaLoi, de("Luyện Part 5 có thời gian, mốc 65% đúng", 25), cauSai]],
+    ["Biến còn sống tới hiện tại", [PART(3), "present-perfect", "past-perfect"], [de("Luyện Part 3 (39 câu)", 30)]],
+    ["Callback bị động", ["passive", "modals"], [chep, cauSai]],
+    ["Hàm làm tham số", [PART(4), "gerund", "infinitive"], [de("Luyện Part 4 (30 câu)", 25)]],
+    ["Chọn đúng overload", ["conjunctions", "connectors"], [chep, cauSai]],
+    ["Query lọc object", [PART(6), "relative", "reduced"], [de("Luyện Part 6 (16 câu)", 15)]],
+    ["Hiệu ứng và chỉ số", ["participles", "comparison", "as-as"], [chep]],
+    ["Boss tuần 2", [], [vaLoi, deNgoai]],
+    ["Nhánh what-if", [PART(7), "conditionals", "subjunctive"], [cauSai]],
+    ["Timeout và danh sách", ["deadlines", "parallel"], [de("Luyện Part 7 có thời gian", 41)]],
+    ["Combo phím", ["phrasal"], [chep, cauSai]],
+    ["Reading không dừng", [], [de("Luyện Part 5 rồi Part 6, có thời gian", 35), cauSai]],
+    ["Nghe liền mạch", [], [de("Luyện Part 3 rồi Part 4, đọc câu hỏi trước", 55), chep]],
+    ["Fix bug nặng nhất", [], [yeuNhat(45), vaLoi]],
+    ["Boss tuần 3", [], [deNgoai]],
+    ["Mổ xẻ đề vừa thi", [], [cauSai, vaLoi, chep]],
+    ["Tối ưu hotspot 1", [], [yeuNhat(45), chep]],
+    ["Tối ưu hotspot 2", [], [yeuNhat(45), cauSai]],
+    ["Listening cả khối", [], [de("Luyện Part 2, 3, 4 liền nhau", 70), chep]],
+    ["Reading cả khối", [], [de("Luyện Part 5, 6, 7 liền nhau, có thời gian", 75)]],
+    ["Vá lần cuối", [], [vaLoi, cauSai, yeuNhat(30)]],
+    ["Trùm cuối: thi như thật", [], [deNgoai]],
+    ["Hotfix", [], [cauSai, vaLoi]],
+    ["Đóng băng code", [], [{ chu: "Ôn thẻ đến hạn, đọc lại bài giảng của chính mình, ngủ sớm. Không học thứ mới", phut: 40, href: "#learn" }]],
+  ];
+  const TONG = NGAY.length;
+  window.LO_TRINH_NGAY = NGAY;
+
+  let hop = null, chon = null, buoc = null, loiLuu = "";
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const json = (khoa, macDinh) => {
+    try { return JSON.parse(localStorage.getItem(khoa)) ?? macDinh; } catch { return macDinh; }
+  };
+  const ngayISO = (d = new Date()) =>
+    [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+
+  function doc() {
+    let e = json(KHOA, null);
+    if (!(e && e.days && e.cards && e.activeDays && Number.isInteger(e.cursor))) e = { cursor: 0, days: {}, cards: {}, activeDays: {} };
+    e.plan = { batDau: "", xong: {}, ghi: {}, ...e.plan };
+    return e;
+  }
+  function luu(e, coHoc = true) {
+    if (coHoc) e.activeDays[ngayISO()] = true;
+    try {
+      localStorage.setItem(KHOA, JSON.stringify(e));
+      loiLuu = "";
+    } catch {
+      loiLuu = "Trình duyệt chưa lưu được. Hãy chép bài giảng ra chỗ khác trước khi đóng trang.";
+    }
+    window.dispatchEvent(new Event("toeic-study-update"));
+  }
+
+  const luat = (id) => window.TRAM.rules.find((r) => r.id === id);
+  const ten = (id) => window.QUY_CHIEU[id].ten ?? luat(id).title;
+  const chuaPhu = (e, id) => window.QUY_CHIEU[id].y.filter((_, i) => !e.plan.ghi[id]?.dat?.[i]);
+  const dayDuoc = (e, id) => !!e.plan.ghi[id]?.dat && !chuaPhu(e, id).length;
+  const giong = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  function baiTap(e, id) {
+    const cau = luat(id).exercises, tra = (e.grammarWork?.[id] ?? []).slice(0, cau.length);
+    return { xong: tra.length === cau.length, sai: tra.filter((t, i) => !giong(t, cau[i][1])).length, tong: cau.length };
+  }
+
+  function viecNgay(n) {
+    const [, bai, them] = NGAY[n - 1];
+    return [
+      { id: n + ":tu", chu: "Flashcard: 20 từ mới và các thẻ đến hạn", phut: 25, href: "#learn", tuDong: (e) => Object.keys(e.cards).length >= n * 20 },
+      ...bai.flatMap((id) => [
+        { id: n + ":" + id, chu: "Học và giảng lại: " + ten(id), phut: 12, href: "#plan?topic=" + id, tuDong: (e) => dayDuoc(e, id) },
+        ...(luat(id) ? [{ id: n + ":bt-" + id, chu: "Bài tập: " + ten(id), phut: 4, href: "#learn?topic=" + id, tuDong: (e) => baiTap(e, id).xong }] : []),
+      ]),
+      ...them.map((v, i) => ({ id: n + ":v" + i, ...v })),
+    ];
+  }
+  const xongNgay = (e, n) => viecNgay(n).every((v) => e.plan.xong[v.id]);
+
+  // Việc tự động đã đạt thì giữ luôn, để làm lại bài tập không kéo lùi lộ trình.
+  function chotTuDong(e) {
+    let doi = false;
+    for (let n = 1; n <= TONG; n++)
+      for (const v of viecNgay(n))
+        if (v.tuDong?.(e) && !e.plan.xong[v.id]) doi = e.plan.xong[v.id] = true;
+    return doi;
+  }
+
+  // Kết quả mới nhất của từng Part, đọc từ lịch sử làm bài.
+  function thongKe() {
+    const kq = {};
+    const ls = [...json("toeic:history:v1", [])].sort((a, b) => (b.finished || 0) - (a.finished || 0));
+    for (const lan of ls) {
+      const moi = {};
+      for (const g of json("toeic:snapshot:" + lan.version, null)?.groups ?? []) {
+        if (kq[g.part] || (lan.part && lan.part !== g.part)) continue;
+        const p = (moi[g.part] ??= { dung: 0, tong: 0, lam: 0 });
+        for (const q of g.questions) {
+          p.tong++;
+          if (lan.answers[q.id] !== undefined) p.lam++;
+          if (lan.answers[q.id] === q.answer) p.dung++;
+        }
+      }
+      for (const n in moi) if (moi[n].lam) kq[n] = moi[n];
+    }
+    return kq;
+  }
+  window.LO_TRINH_THU = { viecNgay, thongKe, chotTuDong, doc };
+
+  const dau = (chu, mo) => `<header class="st-heading"><h1>${chu}</h1><p>${mo}</p></header>`;
+  const loi = () => (loiLuu ? `<p role="alert" class="st-feedback incorrect">${loiLuu}</p>` : "");
+
+  function veKeHoach() {
+    const e = doc();
+    if (chotTuDong(e)) luu(e);
+    let hienTai = 1;
+    while (hienTai < TONG && xongNgay(e, hienTai)) hienTai++;
+    const n = chon ?? hienTai, viec = viecNgay(n), i = 2 * ((n - 1) % 10);
+    const soXong = NGAY.filter((_, k) => xongNgay(e, k + 1)).length;
+    let nhip = "";
+    if (e.plan.batDau) {
+      const theoLich = Math.floor((new Date(ngayISO()) - new Date(e.plan.batDau)) / 864e5) + 1;
+      const tre = Math.min(theoLich, TONG) - hienTai;
+      nhip = `Bắt đầu ${e.plan.batDau.split("-").reverse().join("/")} · ` +
+        (soXong === TONG ? "đã xong lộ trình" : tre > 0 ? `đang chậm ${tre} ngày so với lịch` : "đang đúng nhịp");
+    }
+    const chuDe = [...new Set(window.TRAM.words.map((w) => w.topic))].slice(i, i + 2);
+    const phut = viec.reduce((t, v) => t + v.phut, 0);
+
+    const kq = thongKe(), coKq = Object.keys(kq);
+    const tiLe = (p) => Math.round((kq[p].dung / kq[p].tong) * 100);
+    const thap = coKq.length ? coKq.reduce((a, b) => (tiLe(b) < tiLe(a) ? b : a)) : null;
+
+    const loHong = Object.keys(window.QUY_CHIEU).flatMap((id) => {
+      const r = [];
+      if (e.plan.ghi[id]?.dat && chuaPhu(e, id).length)
+        r.push(`<li><a href="#plan?topic=${id}">${esc(ten(id))}</a>: bài giảng còn thiếu ${chuaPhu(e, id).length} ý</li>`);
+      if (luat(id) && baiTap(e, id).sai)
+        r.push(`<li><a href="#learn?topic=${id}">${esc(ten(id))}</a>: sai ${baiTap(e, id).sai}/${baiTap(e, id).tong} câu bài tập</li>`);
+      return r;
+    });
+
+    hop.innerHTML = `<div class="st-view">
+      ${dau("Lộ trình 30 ngày tới 600", "Mỗi ngày là một quest. Học bằng thứ bạn đã biết về làm game, rồi tự giảng lại. Chỗ nào giảng không trôi là chỗ chưa hiểu.")}
+      ${loi()}
+      <div class="lt-thanh"><div class="st-progress" role="progressbar" aria-label="Số ngày đã xong" aria-valuemin="0" aria-valuemax="${TONG}" aria-valuenow="${soXong}"><span style="width:${(soXong / TONG) * 100}%"></span></div>
+        <p class="st-small">${soXong} / ${TONG} ngày đã xong${nhip ? " · " + nhip : ""}</p></div>
+      <div class="st-columns">
+        <section class="st-panel">
+          <div class="st-panel-title"><h2>Ngày ${n} · ${NGAY[n - 1][0]}</h2><span>~${Math.floor(phut / 60)}h${String(phut % 60).padStart(2, "0")}</span></div>
+          ${e.plan.batDau ? "" : `<p class="st-rule-summary">Bấm bắt đầu để tính nhịp 30 ngày từ hôm nay.<br><button class="st-primary lt-cach" id="lt-batdau" data-lam="batdau">Bắt đầu lộ trình</button></p>`}
+          <ul class="lt-viec">${viec.map((v) => {
+            const tuDong = !!v.tuDong?.(e);
+            return `<li><input type="checkbox" id="v-${v.id}" data-viec="${v.id}" ${e.plan.xong[v.id] ? "checked" : ""} ${tuDong ? "disabled" : ""}>
+              <label for="v-${v.id}">${esc(v.chu)} <small>${v.phut} phút</small></label>${v.href ? `<a href="${v.href}">Mở<span class="sr-only">: ${esc(v.chu)}</span></a>` : ""}</li>`;
+          }).join("")}</ul>
+          <div class="st-rule-summary"><strong>Neo từ vựng hôm nay</strong>
+            ${chuDe.map((c) => `<p><b>${esc(c)}</b>: ${esc(window.NEO_CHU_DE[c][0])}</p>`).join("")}
+            <p>Khi học thẻ, đặt mỗi từ vào cảnh này. Nhiều thẻ có sẵn gợi ý “Neo game” ở mặt sau.</p></div>
+        </section>
+        <aside class="st-panel">
+          <h2>Profiler</h2>
+          ${thap ? `<ul class="lt-part">${coKq.map((p) => `<li><span>Part ${p}</span><i><b style="width:${tiLe(p)}%"></b></i><span>${kq[p].dung}/${kq[p].tong}</span></li>`).join("")}</ul>
+            <p class="st-small">Vạch đậm là 65% đúng, mốc tham khảo cho 600 điểm. Bảng lấy lần làm gần nhất của từng Part.</p>
+            <p>${tiLe(thap) < 65 ? "Hotspot" : "Thấp nhất"}: <a href="#plan?topic=part-${thap}">Part ${thap}, xem lại chiến thuật</a></p>`
+          : `<p class="st-small">Chưa có dữ liệu. Làm đề ở Ngày 1 để biết nên tối ưu Part nào trước.</p>`}
+          <h2 class="lt-cach">Lỗ hổng</h2>
+          ${loHong.length ? `<ul class="lt-lo">${loHong.join("")}</ul>` : `<p class="st-small">Chưa ghi nhận lỗ hổng nào. Danh sách tự cập nhật sau khi bạn giảng lại và làm bài tập.</p>`}
+        </aside>
+      </div>
+      <section class="st-panel lt-cach"><h2>30 ngày</h2>
+        <div class="lt-luoi">${NGAY.map(([t], k) => `<button id="n-${k + 1}" data-ngay="${k + 1}" aria-pressed="${k + 1 === n}" class="${xongNgay(e, k + 1) ? "xong" : ""}"><b>${k + 1}${xongNgay(e, k + 1) ? " ✓" : ""}</b><span>${t}</span></button>`).join("")}</div>
+      </section></div>`;
+  }
+
+  function veBai(id) {
+    const q = window.QUY_CHIEU[id], r = luat(id), e = doc(), ghi = e.plan.ghi[id] ?? {};
+    buoc ??= ghi.dat ? "soi" : ghi.text ? "viet" : "doc";
+    const thieu = chuaPhu(e, id).length;
+    const goc = `<section class="st-panel"><h2>1. Thứ bạn đã biết</h2>
+      <p class="lt-biet">${esc(q.biet)}</p>
+      ${r ? `<div class="st-rule-summary"><strong>${esc(r.pattern)}</strong><p>${esc(r.note)}</p></div>` : ""}
+      <table class="lt-bang"><thead><tr><th scope="col">Trong game</th><th scope="col">Trong tiếng Anh</th></tr></thead>
+        <tbody>${q.map.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("")}</tbody></table>
+      <pre class="lt-code" tabindex="0"><code>${esc(q.code)}</code></pre>
+      <div class="st-feedback incorrect"><strong>Chỗ ví dụ này không còn đúng</strong><br>${esc(q.gay)}</div></section>`;
+    const than = {
+      doc: () => goc + `<p class="lt-nut"><button class="st-primary" id="lt-viet" data-buoc="viet">Đã hiểu, che bài và tự giảng lại</button></p>`,
+      viet: () => `<section class="st-panel"><h2>2. Giảng lại cho người mới</h2>
+        <p>${esc(q.hoi)}</p>
+        <p class="st-small">Phần giải thích đã được che. Viết như nói với một bạn dev mới, không dùng thuật ngữ. Kết thúc bằng một câu tiếng Anh về game của bạn.</p>
+        <label class="sr-only" for="lt-chu">Bài giảng của bạn</label>
+        <textarea id="lt-chu" class="lt-chu" rows="8" placeholder="Hình dung bạn đang chạy…">${esc(ghi.text ?? "")}</textarea>
+        <p class="lt-nut"><button class="st-primary" id="lt-soi" data-buoc="soi" ${(ghi.text ?? "").trim().length < 30 ? "disabled" : ""}>Soi lỗ hổng</button>
+          <button class="st-outline" id="lt-doc" data-buoc="doc">Bí rồi, xem lại bài</button></p></section>`,
+      soi: () => `<section class="st-panel"><h2>3. Soi lỗ hổng</h2>
+        <blockquote class="lt-trich">${esc(ghi.text ?? "")}</blockquote>
+        <p>Chỉ tích ý mà bài giảng của bạn <b>đã nói ra</b>, không tích ý bạn vừa nhớ lại.</p>
+        <ul class="lt-viec">${q.y.map((y, i) => `<li><input type="checkbox" id="y-${i}" data-y="${i}" ${ghi.dat?.[i] ? "checked" : ""}><label for="y-${i}">${esc(y)}</label></li>`).join("")}</ul>
+        <p role="status" class="st-feedback ${thieu ? "incorrect" : "correct"}">${thieu ? `Còn ${thieu} lỗ hổng. Đọc lại đúng ý đó ở phần dưới rồi giảng lại.` : "Bạn dạy được phần này rồi. Kiểm chứng bằng bài tập."}</p>
+        <p class="lt-nut">${thieu ? "" : `<a class="st-primary" href="${r ? "#learn?topic=" + id : "#exams"}">4. ${r ? "Làm bài tập" : "Luyện đề"}</a>`}
+          <button class="st-outline" id="lt-viet" data-buoc="viet">Giảng lại</button></p></section>` + goc,
+    };
+    hop.innerHTML = `<div class="st-view"><p><a href="#plan">← Lộ trình 30 ngày</a></p>${dau(esc(ten(id)), "Hiểu bằng thứ đã biết, che bài, giảng lại, vá lỗ hổng.")}${loi()}<div class="lt-bai">${than[buoc]()}</div></div>`;
+  }
+
+  const topic = () => new URLSearchParams(location.hash.split("?")[1]).get("topic");
+  function ve() {
+    const giu = document.activeElement?.id;
+    const id = topic();
+    Object.hasOwn(window.QUY_CHIEU, id ?? "") ? veBai(id) : veKeHoach();
+    if (giu && hop.contains(document.getElementById(giu))) document.getElementById(giu).focus();
+  }
+
+  function bam(ev) {
+    const d = ev.target.closest("[data-lam],[data-ngay],[data-buoc]")?.dataset;
+    if (!d) return;
+    const e = doc();
+    if (d.lam) { e.plan.batDau = ngayISO(); luu(e, false); }
+    if (d.ngay) chon = +d.ngay;
+    if (d.buoc) {
+      buoc = d.buoc;
+      if (buoc === "soi") { e.plan.ghi[topic()].dat = []; luu(e); }
+      ve();
+      window.scrollTo(0, 0);
+      const dich = hop.querySelector("textarea") ?? hop.querySelector("h2");
+      if (dich.tagName === "H2") dich.tabIndex = -1;
+      dich.focus();
+      return;
+    }
+    ve();
+  }
+  function doi(ev) {
+    const { viec, y } = ev.target.dataset, e = doc();
+    if (viec) {
+      if (ev.target.checked) e.plan.xong[viec] = true;
+      else delete e.plan.xong[viec];
+      // Giữ nguyên ngày đang xem khi vừa tích xong việc cuối.
+      chon ??= +viec.split(":")[0];
+    } else if (y) {
+      (e.plan.ghi[topic()].dat ??= [])[y] = ev.target.checked;
+    } else return;
+    luu(e);
+    ve();
+  }
+  function go(ev) {
+    if (ev.target.id !== "lt-chu") return;
+    const e = doc(), id = topic();
+    e.plan.ghi[id] = { ...e.plan.ghi[id], text: ev.target.value };
+    luu(e, false);
+    document.getElementById("lt-soi").disabled = ev.target.value.trim().length < 30;
+  }
+
+  window.moLoTrinh = (el) => {
+    hop = el;
+    if (!el) return;
+    chon = buoc = null;
+    el.addEventListener("click", bam);
+    el.addEventListener("change", doi);
+    el.addEventListener("input", go);
+    ve();
+  };
+})();
