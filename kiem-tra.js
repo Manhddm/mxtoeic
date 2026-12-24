@@ -39,3 +39,8 @@ chotTuDong(e);
 assert(e.plan.xong["2:bt-word-class"], "làm lại bài tập không được mất dấu đã xong");
 console.log("OK:", bai.length, "bài,", Object.keys(NEO_TU).length, "từ có neo,", LO_TRINH_NGAY.length, "ngày");
 for (let n = 1; n <= 30; n++) process.stdout.write(LO_TRINH_THU.viecNgay(n).reduce((t, v) => t + v.phut, 0) + " ");
+
+const x = LO_TRINH_THU.tinhXP({ cards: { a: { interval: 1 }, b: { interval: 0 } }, plan: { ghi: { passive: { dat: QUY_CHIEU.passive.y.map(() => true) }, modals: { dat: [true] } } }, grammarWork: { passive: [rules.find((r) => r.id === "passive").exercises[0][1], "sai"] } });
+assert.equal(x.xp, 10 + 50 + 15 + 2 * 5, "XP: 1 từ nhớ, 1 bài đủ ý, 1 câu đúng, 2 câu đề đúng");
+assert.equal(x.lv, 1);
+console.log("\nXP OK");

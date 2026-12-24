@@ -44,6 +44,21 @@
     ["Đóng băng code", [], [{ chu: "Ôn thẻ đến hạn, đọc lại bài giảng của chính mình, ngủ sớm. Không học thứ mới", phut: 40, href: "#learn" }]],
   ];
   const TONG = NGAY.length;
+  const THE_GIOI = ["Nền móng", "Lắp cơ chế", "Mở rộng bản đồ", "Tối ưu hóa", "Trước giờ thi"];
+  const laBoss = (n) => n % 7 === 0;
+
+  // XP tính lại từ dữ liệu học mỗi lần mở trang, nên không cần lưu và không cày ảo được.
+  const XP = { tu: 10, bai: 50, cau: 15, de: 5, level: 500 };
+  const HANG = ["Thực tập", "Junior", "Mid", "Senior", "Lead"];
+  function tinhXP(e) {
+    const tu = Object.values(e.cards).filter((c) => c.interval > 0).length;
+    const bai = Object.keys(window.QUY_CHIEU).filter((id) => dayDuoc(e, id)).length;
+    const cau = window.TRAM.rules.reduce((t, r) => t + baiTap(e, r.id).dung, 0);
+    const de = Object.values(thongKe()).reduce((t, p) => t + p.dung, 0);
+    const xp = tu * XP.tu + bai * XP.bai + cau * XP.cau + de * XP.de;
+    const lv = Math.floor(xp / XP.level) + 1;
+    return { xp, lv, tu, hang: HANG[Math.min(HANG.length - 1, Math.floor((lv - 1) / 4))] };
+  }
   window.LO_TRINH_NGAY = NGAY;
 
   let hop = null, chon = null, buoc = null, loiLuu = "";
@@ -78,16 +93,18 @@
   const giong = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
   function baiTap(e, id) {
     const cau = luat(id).exercises, tra = (e.grammarWork?.[id] ?? []).slice(0, cau.length);
-    return { xong: tra.length === cau.length, sai: tra.filter((t, i) => !giong(t, cau[i][1])).length, tong: cau.length };
+    const dung = tra.filter((t, i) => giong(t, cau[i][1])).length;
+    return { xong: tra.length === cau.length, dung, sai: tra.length - dung, tong: cau.length };
   }
 
+  const baiTapTong = (id) => luat(id).exercises.length;
   function viecNgay(n) {
     const [, bai, them] = NGAY[n - 1];
     return [
-      { id: n + ":tu", chu: "Flashcard: 20 từ mới và các thẻ đến hạn", phut: 25, href: "#learn", tuDong: (e) => Object.keys(e.cards).length >= n * 20 },
+      { id: n + ":tu", chu: "Flashcard: 20 từ mới và các thẻ đến hạn", phut: 25, xp: 20 * XP.tu, href: "#learn", tuDong: (e) => Object.keys(e.cards).length >= n * 20 },
       ...bai.flatMap((id) => [
-        { id: n + ":" + id, chu: "Học và giảng lại: " + ten(id), phut: 12, href: "#plan?topic=" + id, tuDong: (e) => dayDuoc(e, id) },
-        ...(luat(id) ? [{ id: n + ":bt-" + id, chu: "Bài tập: " + ten(id), phut: 4, href: "#learn?topic=" + id, tuDong: (e) => baiTap(e, id).xong }] : []),
+        { id: n + ":" + id, chu: "Học và giảng lại: " + ten(id), phut: 12, xp: XP.bai, href: "#plan?topic=" + id, tuDong: (e) => dayDuoc(e, id) },
+        ...(luat(id) ? [{ id: n + ":bt-" + id, chu: "Bài tập: " + ten(id), phut: 4, xp: baiTapTong(id) * XP.cau, href: "#learn?topic=" + id, tuDong: (e) => baiTap(e, id).xong }] : []),
       ]),
       ...them.map((v, i) => ({ id: n + ":v" + i, ...v })),
     ];
@@ -122,14 +139,20 @@
     }
     return kq;
   }
-  window.LO_TRINH_THU = { viecNgay, thongKe, chotTuDong, doc };
+  window.LO_TRINH_THU = { viecNgay, thongKe, chotTuDong, doc, tinhXP };
 
   const dau = (chu, mo) => `<header class="st-heading"><h1>${chu}</h1><p>${mo}</p></header>`;
   const loi = () => (loiLuu ? `<p role="alert" class="st-feedback incorrect">${loiLuu}</p>` : "");
 
   function veKeHoach() {
     const e = doc();
-    if (chotTuDong(e)) luu(e);
+    const { xp, lv, tu, hang } = tinhXP(e);
+    const lenLevel = e.plan.lv && lv > e.plan.lv;
+    const doi = chotTuDong(e);
+    if (doi || !(e.plan.lv >= lv)) {
+      e.plan.lv = lv;
+      luu(e, false);
+    }
     let hienTai = 1;
     while (hienTai < TONG && xongNgay(e, hienTai)) hienTai++;
     const n = chon ?? hienTai, viec = viecNgay(n), i = 2 * ((n - 1) % 10);
@@ -138,11 +161,16 @@
     if (e.plan.batDau) {
       const theoLich = Math.floor((new Date(ngayISO()) - new Date(e.plan.batDau)) / 864e5) + 1;
       const tre = Math.min(theoLich, TONG) - hienTai;
-      nhip = `Bắt đầu ${e.plan.batDau.split("-").reverse().join("/")} · ` +
-        (soXong === TONG ? "đã xong lộ trình" : tre > 0 ? `đang chậm ${tre} ngày so với lịch` : "đang đúng nhịp");
+      nhip = soXong === TONG ? "Đã phá đảo lộ trình" : tre > 0 ? `Đang chậm ${tre} ngày so với lịch` : "Đang đúng nhịp";
     }
     const chuDe = [...new Set(window.TRAM.words.map((w) => w.topic))].slice(i, i + 2);
     const phut = viec.reduce((t, v) => t + v.phut, 0);
+    const xongViec = viec.filter((v) => e.plan.xong[v.id]).length;
+    const tiep = viec.find((v) => !e.plan.xong[v.id] && v.href);
+    const nut = !e.plan.batDau
+      ? `<button class="q-chinh" id="lt-batdau" data-lam="batdau">Bắt đầu hành trình 30 ngày</button>`
+      : tiep ? `<a class="q-chinh" href="${tiep.href}"><small>Làm tiếp</small>${esc(tiep.chu)}</a>`
+      : xongViec === viec.length && n < TONG ? `<button class="q-chinh" id="q-sang" data-ngay="${n + 1}"><small>Xong ngày ${n}</small>Sang ngày ${n + 1}</button>` : "";
 
     const kq = thongKe(), coKq = Object.keys(kq);
     const tiLe = (p) => Math.round((kq[p].dung / kq[p].tong) * 100);
@@ -157,37 +185,51 @@
       return r;
     });
 
-    hop.innerHTML = `<div class="st-view">
-      ${dau("Lộ trình 30 ngày tới 600", "Mỗi ngày là một quest. Học bằng thứ bạn đã biết về làm game, rồi tự giảng lại. Chỗ nào giảng không trôi là chỗ chưa hiểu.")}
+    const o = (k) => {
+      const xong = xongNgay(e, k), t = NGAY[k - 1][0];
+      return `<button id="n-${k}" data-ngay="${k}" aria-pressed="${k === n}" class="q-o${laBoss(k) ? " boss" : ""}${xong ? " xong" : ""}${k === hienTai ? " nay" : ""}"
+        aria-label="Ngày ${k}: ${esc(t)}${laBoss(k) ? ", màn boss" : ""}${xong ? ", đã xong" : k === hienTai ? ", đang làm" : ""}" title="${esc(t)}"><span>${xong ? "✓" : k}</span></button>`;
+    };
+
+    hop.innerHTML = `<div class="st-view q">
+      <h1 class="sr-only">Nhiệm vụ ngày ${n}</h1>
       ${loi()}
-      <div class="lt-thanh"><div class="st-progress" role="progressbar" aria-label="Số ngày đã xong" aria-valuemin="0" aria-valuemax="${TONG}" aria-valuenow="${soXong}"><span style="width:${(soXong / TONG) * 100}%"></span></div>
-        <p class="st-small">${soXong} / ${TONG} ngày đã xong${nhip ? " · " + nhip : ""}</p></div>
-      <div class="st-columns">
-        <section class="st-panel">
-          <div class="st-panel-title"><h2>Ngày ${n} · ${NGAY[n - 1][0]}</h2><span>~${Math.floor(phut / 60)}h${String(phut % 60).padStart(2, "0")}</span></div>
-          ${e.plan.batDau ? "" : `<p class="st-rule-summary">Bấm bắt đầu để tính nhịp 30 ngày từ hôm nay.<br><button class="st-primary lt-cach" id="lt-batdau" data-lam="batdau">Bắt đầu lộ trình</button></p>`}
-          <ul class="lt-viec">${viec.map((v) => {
-            const tuDong = !!v.tuDong?.(e);
-            return `<li><input type="checkbox" id="v-${v.id}" data-viec="${v.id}" ${e.plan.xong[v.id] ? "checked" : ""} ${tuDong ? "disabled" : ""}>
-              <label for="v-${v.id}">${esc(v.chu)} <small>${v.phut} phút</small></label>${v.href ? `<a href="${v.href}">Mở<span class="sr-only">: ${esc(v.chu)}</span></a>` : ""}</li>`;
+      ${lenLevel ? `<p role="status" class="q-len">Lên level ${lv}! Hạng ${hang}.</p>` : ""}
+      <section class="q-hud" aria-label="Nhân vật">
+        <div class="q-lv"><small>LV</small><b>${lv}</b></div>
+        <div class="q-than">
+          <p><b>${hang}</b><span>${xp % XP.level} / ${XP.level} XP</span></p>
+          <div class="q-xp" role="progressbar" aria-label="XP tới level ${lv + 1}" aria-valuemin="0" aria-valuemax="${XP.level}" aria-valuenow="${xp % XP.level}"><i style="width:${((xp % XP.level) / XP.level) * 100}%"></i></div>
+        </div>
+        <dl><div><dt>Chuỗi ngày</dt><dd>${window.TRAM.tienDo().streak}</dd></div><div><dt>Từ đang nhớ</dt><dd>${tu}</dd></div><div><dt>Ngày đã xong</dt><dd>${soXong}/${TONG}</dd></div></dl>
+      </section>
+      <div class="q-luoi">
+        <section class="q-quest${laBoss(n) ? " boss" : ""}">
+          <p class="q-nhan">${laBoss(n) ? "Màn boss" : "Nhiệm vụ chính"} · Ngày ${n}</p>
+          <h2>${NGAY[n - 1][0]}</h2>
+          <p class="q-phu">${xongViec}/${viec.length} việc · khoảng ${phut >= 60 ? Math.floor(phut / 60) + " giờ " : ""}${phut % 60 ? (phut % 60) + " phút" : ""}${nhip ? " · " + nhip : ""}</p>
+          ${nut}
+          <ul class="q-viec">${viec.map((v) => {
+            const tuDong = !!v.tuDong?.(e), xong = e.plan.xong[v.id];
+            return `<li class="${xong ? "xong" : ""}"><label for="v-${v.id}"><input type="checkbox" id="v-${v.id}" data-viec="${v.id}" ${xong ? "checked" : ""} ${tuDong ? "disabled" : ""}>
+              <span>${esc(v.chu)}<small>${v.phut} phút${v.xp ? ` · <b>+${v.xp} XP</b>` : ""}</small></span></label>${v.href ? `<a href="${v.href}">Mở<span class="sr-only">: ${esc(v.chu)}</span></a>` : ""}</li>`;
           }).join("")}</ul>
-          <div class="st-rule-summary"><strong>Neo từ vựng hôm nay</strong>
-            ${chuDe.map((c) => `<p><b>${esc(c)}</b>: ${esc(window.NEO_CHU_DE[c][0])}</p>`).join("")}
-            <p>Khi học thẻ, đặt mỗi từ vào cảnh này. Nhiều thẻ có sẵn gợi ý “Neo game” ở mặt sau.</p></div>
+          <div class="q-canh"><h3>Cảnh neo từ vựng</h3>
+            ${chuDe.map((c) => `<p><b>${esc(c)}</b> ${esc(window.NEO_CHU_DE[c][0])}</p>`).join("")}</div>
         </section>
-        <aside class="st-panel">
-          <h2>Profiler</h2>
-          ${thap ? `<ul class="lt-part">${coKq.map((p) => `<li><span>Part ${p}</span><i><b style="width:${tiLe(p)}%"></b></i><span>${kq[p].dung}/${kq[p].tong}</span></li>`).join("")}</ul>
-            <p class="st-small">Vạch đậm là 65% đúng, mốc tham khảo cho 600 điểm. Bảng lấy lần làm gần nhất của từng Part.</p>
+        <section class="q-map"><h2>Bản đồ 30 ngày</h2>
+          ${THE_GIOI.map((t, w) => `<h3>Màn ${w + 1}: ${t}</h3><div class="q-hang">${NGAY.map((_, k) => k + 1).filter((k) => Math.floor((k - 1) / 7) === w).map(o).join("")}</div>`).join("")}
+        </section>
+        <section class="q-phan"><h2>Profiler</h2>
+          ${thap ? `<ul class="lt-part">${coKq.map((p) => `<li><span>Part ${p}</span><i><b class="${tiLe(p) < 65 ? "" : "dat"}" style="width:${tiLe(p)}%"></b></i><span>${kq[p].dung}/${kq[p].tong}</span></li>`).join("")}</ul>
+            <p class="st-small">Vạch trắng là 65% đúng, mốc tham khảo cho 600 điểm. Bảng lấy lần làm gần nhất của từng Part.</p>
             <p>${tiLe(thap) < 65 ? "Hotspot" : "Thấp nhất"}: <a href="#plan?topic=part-${thap}">Part ${thap}, xem lại chiến thuật</a></p>`
           : `<p class="st-small">Chưa có dữ liệu. Làm đề ở Ngày 1 để biết nên tối ưu Part nào trước.</p>`}
-          <h2 class="lt-cach">Lỗ hổng</h2>
-          ${loHong.length ? `<ul class="lt-lo">${loHong.join("")}</ul>` : `<p class="st-small">Chưa ghi nhận lỗ hổng nào. Danh sách tự cập nhật sau khi bạn giảng lại và làm bài tập.</p>`}
-        </aside>
-      </div>
-      <section class="st-panel lt-cach"><h2>30 ngày</h2>
-        <div class="lt-luoi">${NGAY.map(([t], k) => `<button id="n-${k + 1}" data-ngay="${k + 1}" aria-pressed="${k + 1 === n}" class="${xongNgay(e, k + 1) ? "xong" : ""}"><b>${k + 1}${xongNgay(e, k + 1) ? " ✓" : ""}</b><span>${t}</span></button>`).join("")}</div>
-      </section></div>`;
+          <h2 class="lt-cach">Lỗ hổng cần vá</h2>
+          ${loHong.length ? `<ul class="lt-lo">${loHong.join("")}</ul>` : `<p class="st-small">Chưa ghi nhận lỗ hổng nào. Danh sách tự cập nhật khi bạn giảng lại bài và làm bài tập.</p>`}
+          <p class="st-small lt-cach">XP đo những gì bạn đang nắm được: từ đang nhớ, bài giảng lại đủ ý, câu làm đúng. Quên từ thì XP giảm.</p>
+        </section>
+      </div></div>`;
   }
 
   function veBai(id) {
@@ -218,7 +260,7 @@
         <p class="lt-nut">${thieu ? "" : `<a class="st-primary" href="${r ? "#learn?topic=" + id : "#exams"}">4. ${r ? "Làm bài tập" : "Luyện đề"}</a>`}
           <button class="st-outline" id="lt-viet" data-buoc="viet">Giảng lại</button></p></section>` + goc,
     };
-    hop.innerHTML = `<div class="st-view"><p><a href="#plan">← Lộ trình 30 ngày</a></p>${dau(esc(ten(id)), "Hiểu bằng thứ đã biết, che bài, giảng lại, vá lỗ hổng.")}${loi()}<div class="lt-bai">${than[buoc]()}</div></div>`;
+    hop.innerHTML = `<div class="st-view"><p><a href="#plan">← Về nhiệm vụ</a></p>${dau(esc(ten(id)), "Hiểu bằng thứ đã biết, che bài, giảng lại, vá lỗ hổng.")}${loi()}<div class="lt-bai">${than[buoc]()}</div></div>`;
   }
 
   const topic = () => new URLSearchParams(location.hash.split("?")[1]).get("topic");
