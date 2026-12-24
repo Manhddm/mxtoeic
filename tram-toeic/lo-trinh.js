@@ -8,7 +8,7 @@
   const cauSai = { chu: "Sổ câu sai: tự giảng vì sao đáp án đúng, vì sao mình chọn sai", phut: 30, href: "#mistakes" };
   const vaLoi = { chu: "Vá hết danh sách lỗ hổng bên dưới", phut: 25 };
   const deNgoai = de("Thi thử một đề CHƯA làm, lấy ở mục “Đề từ các nguồn chính thức”, bấm giờ", 125);
-  const yeuNhat = (phut) => ({ chu: "Luyện Part đang thấp nhất trong bảng Profiler", phut, href: "#exams" });
+  const yeuNhat = (phut) => ({ chu: "Luyện Part đang thấp nhất trong bảng Tiến độ", phut, href: "#exams" });
 
   // 30 ngày × 20 từ = đúng 600 từ của kho; 29 chủ điểm ngữ pháp + 7 Part đều xuất hiện một lần.
   const NGAY = [
@@ -61,7 +61,7 @@
   }
   window.LO_TRINH_NGAY = NGAY;
 
-  let hop = null, chon = null, buoc = null, loiLuu = "";
+  let hop = null, chon = null, buoc = null, daCuon = null, loiLuu = "";
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const json = (khoa, macDinh) => {
     try { return JSON.parse(localStorage.getItem(khoa)) ?? macDinh; } catch { return macDinh; }
@@ -144,6 +144,34 @@
   const dau = (chu, mo) => `<header class="st-heading"><h1>${chu}</h1><p>${mo}</p></header>`;
   const loi = () => (loiLuu ? `<p role="alert" class="st-feedback incorrect">${loiLuu}</p>` : "");
 
+  // Thế giới 30 ngày: mỗi ngày là một cột khối isometric, cao dần tới lá cờ 600.
+  const DAT = { rong: 1624, cao: 240, nua: 44, det: 22 };
+  const O_DAT = NGAY.map((_, i) => {
+    const k = i + 1, trongTuan = i % 7, sau = trongTuan % 2 === 0;
+    return { k, sau, x: 66 + i * 44 + Math.floor(i / 7) * 44, y: 196 - k * 2.6 - (sau ? 22 : 0) - (laBoss(k) ? 26 : 0) };
+  });
+  function veDat(e, n, hienTai) {
+    const { rong, cao, nua, det } = DAT;
+    const cot = ({ k, x, y: y0 }) => {
+      const xong = xongNgay(e, k), y = k === hienTai ? y0 - 8 : y0;
+      const lop = xong ? "xong" : k === hienTai ? "nay" : laBoss(k) ? "boss" : "";
+      return `<g class="${lop}"><path class="m1" d="M${x - nua} ${y}L${x} ${y + det}V${cao}H${x - nua}Z"/><path class="m2" d="M${x + nua} ${y}L${x} ${y + det}V${cao}H${x + nua}Z"/><path class="m0" d="M${x} ${y - det}L${x + nua} ${y}L${x} ${y + det}L${x - nua} ${y}Z"/>
+        ${xong ? `<path class="dau" d="M${x - 9} ${y}l6 6 12-12"/>` : `<text x="${x}" y="${y + 6.5}">${k}</text>`}</g>`;
+    };
+    const chon = O_DAT[n - 1], dinh = O_DAT[TONG - 1], gy = chon.y - (n === hienTai ? 8 : 0) - 54;
+    return `<div class="q-cuon"><div class="q-dat">
+      <svg viewBox="0 0 ${rong} ${cao}" aria-hidden="true">
+        ${THE_GIOI.map((t, w) => `<text class="ten" x="${O_DAT[w * 7].x - 40}" y="${O_DAT[w * 7].y - 68}">${t}</text>`).join("")}
+        ${[...O_DAT].sort((a, b) => b.sau - a.sau).map(cot).join("")}
+        <path class="cot-co" d="M${dinh.x} ${dinh.y - 10}v-62"/><path class="co" d="M${dinh.x} ${dinh.y - 74}h48l-9 13 9 13h-48z"/><text class="so-co" x="${dinh.x + 20}" y="${dinh.y - 55.5}">600</text>
+        <path class="tro1" d="M${chon.x} ${gy}l-11 17 11 19z"/><path class="tro2" d="M${chon.x} ${gy}l11 17-11 19z"/>
+      </svg>
+      ${O_DAT.map(({ k, x, y }) => {
+        const xong = xongNgay(e, k);
+        return `<button id="n-${k}" data-ngay="${k}" aria-pressed="${k === n}" style="left:${((x - 22) / rong) * 100}%;top:${((y - 32) / cao) * 100}%" title="${esc(NGAY[k - 1][0])}" aria-label="Ngày ${k}: ${esc(NGAY[k - 1][0])}${laBoss(k) ? ", màn boss" : ""}${xong ? ", đã xong" : k === hienTai ? ", đang làm" : ""}"></button>`;
+      }).join("")}</div></div>`;
+  }
+
   function veKeHoach() {
     const e = doc();
     const { xp, lv, tu, hang } = tinhXP(e);
@@ -164,7 +192,6 @@
       nhip = soXong === TONG ? "Đã phá đảo lộ trình" : tre > 0 ? `Đang chậm ${tre} ngày so với lịch` : "Đang đúng nhịp";
     }
     const chuDe = [...new Set(window.TRAM.words.map((w) => w.topic))].slice(i, i + 2);
-    const phut = viec.reduce((t, v) => t + v.phut, 0);
     const xongViec = viec.filter((v) => e.plan.xong[v.id]).length;
     const tiep = viec.find((v) => !e.plan.xong[v.id] && v.href);
     const nut = !e.plan.batDau
@@ -185,51 +212,63 @@
       return r;
     });
 
-    const o = (k) => {
-      const xong = xongNgay(e, k), t = NGAY[k - 1][0];
-      return `<button id="n-${k}" data-ngay="${k}" aria-pressed="${k === n}" class="q-o${laBoss(k) ? " boss" : ""}${xong ? " xong" : ""}${k === hienTai ? " nay" : ""}"
-        aria-label="Ngày ${k}: ${esc(t)}${laBoss(k) ? ", màn boss" : ""}${xong ? ", đã xong" : k === hienTai ? ", đang làm" : ""}" title="${esc(t)}"><span>${xong ? "✓" : k}</span></button>`;
-    };
+    const conLai = viec.filter((v) => !e.plan.xong[v.id]);
+    const phut = conLai.reduce((t, v) => t + v.phut, 0), gio = Math.floor(phut / 60);
+    const lau = [gio ? gio + " giờ" : "", phut % 60 ? (phut % 60) + " phút" : ""].filter(Boolean).join(" ");
+    const cu = hop.querySelector(".q-cuon")?.scrollLeft;
 
-    hop.innerHTML = `<div class="st-view q">
-      <h1 class="sr-only">Nhiệm vụ ngày ${n}</h1>
-      ${loi()}
-      ${lenLevel ? `<p role="status" class="q-len">Lên level ${lv}! Hạng ${hang}.</p>` : ""}
-      <section class="q-hud" aria-label="Nhân vật">
-        <div class="q-lv"><small>LV</small><b>${lv}</b></div>
-        <div class="q-than">
-          <p><b>${hang}</b><span>${xp % XP.level} / ${XP.level} XP</span></p>
-          <div class="q-xp" role="progressbar" aria-label="XP tới level ${lv + 1}" aria-valuemin="0" aria-valuemax="${XP.level}" aria-valuenow="${xp % XP.level}"><i style="width:${((xp % XP.level) / XP.level) * 100}%"></i></div>
+    hop.innerHTML = `<div class="q${laBoss(n) ? " q-boss" : ""}">
+      <section class="q-dau">
+        <div class="q-chu">
+          <h1>${NGAY[n - 1][0]}</h1>
+          <p>${laBoss(n) ? "Màn boss, ngày" : "Ngày"} ${n}. ${conLai.length ? `Còn ${conLai.length} việc, khoảng ${lau}.` : "Đã xong hết việc."}</p>
+          ${nut}
         </div>
-        <dl><div><dt>Chuỗi ngày</dt><dd>${window.TRAM.tienDo().streak}</dd></div><div><dt>Từ đang nhớ</dt><dd>${tu}</dd></div><div><dt>Ngày đã xong</dt><dd>${soXong}/${TONG}</dd></div></dl>
+        <div class="q-hud">
+          <div class="q-lv"><span class="sr-only">Level </span><b>${lv}</b></div>
+          <div><p><b>${hang}</b><span>Còn ${XP.level - (xp % XP.level)} XP lên level ${lv + 1}</span></p>
+          <div class="q-xp" role="progressbar" aria-label="XP tới level ${lv + 1}" aria-valuemin="0" aria-valuemax="${XP.level}" aria-valuenow="${xp % XP.level}"><i style="width:${((xp % XP.level) / XP.level) * 100}%"></i></div></div>
+        </div>
+        ${veDat(e, n, hienTai)}
       </section>
-      <div class="q-luoi">
-        <section class="q-quest${laBoss(n) ? " boss" : ""}">
-          <div class="q-dau"><p class="q-nhan">${laBoss(n) ? "Màn boss" : "Nhiệm vụ chính"} · Ngày ${n}</p>
-          <h2>${NGAY[n - 1][0]}</h2>
-          <p class="q-phu">${xongViec}/${viec.length} việc · khoảng ${phut >= 60 ? Math.floor(phut / 60) + " giờ " : ""}${phut % 60 ? (phut % 60) + " phút" : ""}${nhip ? " · " + nhip : ""}</p>
-          ${nut}</div>
+      <div class="st-view q-than">
+        ${loi()}
+        ${lenLevel ? `<p role="status" class="q-len">Lên level ${lv}! Hạng ${hang}.</p>` : ""}
+        <section>
+          <h2>Việc của ngày ${n}</h2>
           <ul class="q-viec">${viec.map((v) => {
-            const tuDong = !!v.tuDong?.(e), xong = e.plan.xong[v.id];
-            return `<li class="${xong ? "xong" : ""}"><label for="v-${v.id}"><input type="checkbox" id="v-${v.id}" data-viec="${v.id}" ${xong ? "checked" : ""} ${tuDong ? "disabled" : ""}>
-              <span>${esc(v.chu)}<small>${v.phut} phút${v.xp ? ` · <b>+${v.xp} XP</b>` : ""}</small></span></label>${v.href ? `<a href="${v.href}">Mở<span class="sr-only">: ${esc(v.chu)}</span></a>` : ""}</li>`;
+            const xong = e.plan.xong[v.id];
+            const chu = `<span>${esc(v.chu)}<small>${v.phut} phút${v.xp ? ` <b>+${v.xp} XP</b>` : ""}</small></span>`;
+            return `<li class="${xong ? "xong" : v === tiep ? "tiep" : ""}"><label class="q-tich"><input type="checkbox" id="v-${v.id}" data-viec="${v.id}" aria-label="Đã xong: ${esc(v.chu)}" ${xong ? "checked" : ""} ${v.tuDong?.(e) ? "disabled" : ""}></label>
+              ${v.href ? `<a href="${v.href}">${chu}<svg viewBox="0 0 10 16" aria-hidden="true"><path d="m2 2 6 6-6 6"/></svg></a>` : `<label for="v-${v.id}">${chu}</label>`}</li>`;
           }).join("")}</ul>
-          <div class="q-canh"><h3>Cảnh neo từ vựng</h3>
-            ${chuDe.map((c) => `<p><b>${esc(c)}</b> ${esc(window.NEO_CHU_DE[c][0])}</p>`).join("")}</div>
+          <h2>Hình dung khi học từ hôm nay</h2>
+          ${chuDe.map((c) => `<p class="q-canh"><b>${esc(c)}</b> ${esc(window.NEO_CHU_DE[c][0])}</p>`).join("")}
         </section>
-        <section class="q-map"><h2>Bản đồ 30 ngày</h2>
-          ${THE_GIOI.map((t, w) => `<h3>Màn ${w + 1}: ${t}</h3><div class="q-hang">${NGAY.map((_, k) => k + 1).filter((k) => Math.floor((k - 1) / 7) === w).map(o).join("")}</div>`).join("")}
-        </section>
-        <section class="q-phan"><h2>Profiler</h2>
+        <section>
+          <h2>Tiến độ</h2>
+          <dl class="q-so"><div><dt>Chuỗi ngày học</dt><dd>${window.TRAM.tienDo().streak}</dd></div><div><dt>Từ đang nhớ</dt><dd>${tu}<small>/${window.TRAM.words.length}</small></dd></div><div><dt>Ngày đã xong</dt><dd>${soXong}<small>/${TONG}</small></dd></div></dl>
+          ${nhip ? `<p class="q-nhip${nhip.startsWith("Đang chậm") ? " cham" : ""}">${nhip}.</p>` : ""}
+          <h2>Đúng bao nhiêu ở từng Part</h2>
           ${thap ? `<ul class="lt-part">${coKq.map((p) => `<li><span>Part ${p}</span><i><b class="${tiLe(p) < 65 ? "" : "dat"}" style="width:${tiLe(p)}%"></b></i><span>${kq[p].dung}/${kq[p].tong}</span></li>`).join("")}</ul>
-            <p class="st-small">Vạch trắng là 65% đúng, mốc tham khảo cho 600 điểm. Bảng lấy lần làm gần nhất của từng Part.</p>
-            <p>${tiLe(thap) < 65 ? "Hotspot" : "Thấp nhất"}: <a href="#plan?topic=part-${thap}">Part ${thap}, xem lại chiến thuật</a></p>`
+            <p class="st-small">Vạch trắng là 65% đúng, mốc tham khảo cho 600 điểm. Lấy lần làm gần nhất của từng Part.</p>
+            <p><a href="#plan?topic=part-${thap}">Xem lại chiến thuật Part ${thap}</a>, Part đang thấp nhất.</p>`
           : `<p class="st-small">Chưa có dữ liệu. Làm đề ở Ngày 1 để biết nên tối ưu Part nào trước.</p>`}
-          <h2 class="lt-cach">Lỗ hổng cần vá</h2>
+          <h2>Lỗ hổng cần vá</h2>
           ${loHong.length ? `<ul class="lt-lo">${loHong.join("")}</ul>` : `<p class="st-small">Chưa ghi nhận lỗ hổng nào. Danh sách tự cập nhật khi bạn giảng lại bài và làm bài tập.</p>`}
-          <p class="st-small lt-cach">XP đo những gì bạn đang nắm được: từ đang nhớ, bài giảng lại đủ ý, câu làm đúng. Quên từ thì XP giảm.</p>
+          <p class="st-small">XP đo những gì bạn đang nắm được: từ đang nhớ, bài giảng lại đủ ý, câu làm đúng. Quên từ thì XP giảm.</p>
         </section>
       </div></div>`;
+
+    // Đưa ngày đang chọn vào giữa; tích việc thì giữ nguyên chỗ đang cuộn.
+    const cuon = hop.querySelector(".q-cuon"), nutNgay = document.getElementById("n-" + n);
+    const giua = nutNgay.offsetLeft + nutNgay.offsetWidth / 2 - cuon.clientWidth / 2;
+    if (cu === undefined) cuon.scrollLeft = giua;
+    else {
+      cuon.scrollLeft = cu;
+      if (n !== daCuon) cuon.scrollTo({ left: giua, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+    }
+    daCuon = n;
   }
 
   function veBai(id) {
