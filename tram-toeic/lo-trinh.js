@@ -205,10 +205,10 @@
       </section>
       <div class="q-luoi">
         <section class="q-quest${laBoss(n) ? " boss" : ""}">
-          <p class="q-nhan">${laBoss(n) ? "Màn boss" : "Nhiệm vụ chính"} · Ngày ${n}</p>
+          <div class="q-dau"><p class="q-nhan">${laBoss(n) ? "Màn boss" : "Nhiệm vụ chính"} · Ngày ${n}</p>
           <h2>${NGAY[n - 1][0]}</h2>
           <p class="q-phu">${xongViec}/${viec.length} việc · khoảng ${phut >= 60 ? Math.floor(phut / 60) + " giờ " : ""}${phut % 60 ? (phut % 60) + " phút" : ""}${nhip ? " · " + nhip : ""}</p>
-          ${nut}
+          ${nut}</div>
           <ul class="q-viec">${viec.map((v) => {
             const tuDong = !!v.tuDong?.(e), xong = e.plan.xong[v.id];
             return `<li class="${xong ? "xong" : ""}"><label for="v-${v.id}"><input type="checkbox" id="v-${v.id}" data-viec="${v.id}" ${xong ? "checked" : ""} ${tuDong ? "disabled" : ""}>
