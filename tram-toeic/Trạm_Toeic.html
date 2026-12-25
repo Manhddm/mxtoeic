@@ -1,1 +1,50 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Trạm TOEIC</title><link rel="icon" href="./favicon.svg"><link rel="stylesheet" href="./app.css"></head><body><div id="root"></div><script src="./app.js"></script></body></html>
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16594f">
+  <title>Trạm TOEIC</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="alternate icon" href="./tram-toeic.ico">
+  <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/layout.css">
+  <link rel="stylesheet" href="./css/home.css">
+  <link rel="stylesheet" href="./css/study.css">
+  <link rel="stylesheet" href="./css/exam.css">
+  <link rel="stylesheet" href="./css/dictation.css">
+</head>
+<body>
+  <div id="root"></div>
+
+  <!-- Offline React 19 runtime -->
+  <script src="./vendor/react-runtime.js"></script>
+
+  <!-- Core utilities, storage & routing -->
+  <script src="./js/core/namespace.js"></script>
+  <script src="./js/core/utils.js"></script>
+  <script src="./js/core/storage.js"></script>
+  <script src="./js/core/router.js"></script>
+
+  <!-- Offline content datasets -->
+  <script src="./js/data/vocab-data.js"></script>
+  <script src="./js/data/grammar-data.js"></script>
+  <script src="./js/data/exam-data.js"></script>
+  <script src="./js/data/dictation-data.js"></script>
+
+  <!-- Shared UI components -->
+  <script src="./js/components/Icons.js"></script>
+  <script src="./js/components/ErrorBoundary.js"></script>
+  <script src="./js/components/ProgressBar.js"></script>
+  <script src="./js/components/SpeechButton.js"></script>
+  <script src="./js/components/ExamAudio.js"></script>
+
+  <!-- Page views & root bootstrap -->
+  <script src="./js/pages/HomePage.js"></script>
+  <script src="./js/pages/StudyPage.js"></script>
+  <script src="./js/pages/LookupPage.js"></script>
+  <script src="./js/pages/ExamPage.js"></script>
+  <script src="./js/pages/DictationPage.js"></script>
+  <script src="./js/pages/App.js"></script>
+</body>
+</html>

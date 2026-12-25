@@ -1,0 +1,119 @@
+:root {
+  --ink: #162f32;
+  --teal: #086763;
+  --teal-dark: #084e4c;
+  --teal-soft: #dcefe5;
+  --line: #dce5e2;
+  --paper: #f5f7f4;
+  --surface: #fff;
+  --muted: #536762;
+  --study-muted: #526b68;
+  --focus: #d68e19;
+  --danger: #933e32;
+  --danger-bg: #fbe9e5;
+  --danger-border: #e6c1b8;
+  --radius-sm: 8px;
+  --radius-md: 13px;
+  --radius-lg: 18px;
+  --shadow-soft: 0 3px 12px #1a454507;
+  font-family: Inter, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  font-size: 16px;
+  font-synthesis: none;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  overflow-x: clip;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a,
+select,
+summary,
+label {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+select {
+  cursor: pointer;
+}
+
+button {
+  color: inherit;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+a {
+  color: var(--teal);
+}
+
+p {
+  line-height: 1.55;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78em;
+  line-height: 1.4;
+  color: var(--ink);
+  background: #f0f4f1;
+  border: 1px solid #c7d4ce;
+  border-radius: 5px;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* Prevent automatic iOS Safari zoom when focusing inputs on mobile. */
+@media (max-width: 760px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
