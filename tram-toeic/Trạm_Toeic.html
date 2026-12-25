@@ -4,26 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem("mx-mau")||"light dark"}catch{}</script>
+<script>try{var m=localStorage.getItem("mx-mau");if(m==="light"||m==="dark"){document.querySelector('meta[name="color-scheme"]').content=m;document.documentElement.dataset.mau=m;}}catch(_){}</script>
 <meta name="theme-color" content="#f6c5af">
 <meta name="description" content="Tự học TOEIC lên 600 điểm trong 30 ngày, hiểu bằng ví dụ làm game.">
 <title>MXTOEIC</title>
-<link rel="icon" href="./favicon.svg?v=5">
-<link rel="apple-touch-icon" href="./icon-180.png?v=5">
-<link rel="manifest" href="./manifest.webmanifest?v=5">
+<link rel="icon" href="./favicon.svg?v=6">
+<link rel="apple-touch-icon" href="./icon-180.png?v=6">
+<link rel="manifest" href="./manifest.webmanifest?v=6">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..800&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./app.css?v=5">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..800&display=swap"></noscript>
+<link rel="stylesheet" href="./app.css?v=6">
 </head>
 <body>
 <div id="root"></div>
 <noscript>MXTOEIC cần JavaScript để chạy.</noscript>
-<script src="./thu-vien.js?v=5"></script>
-<script src="./quy-chieu.js?v=5"></script>
-<script src="./du-lieu.js?v=5"></script>
-<script src="./tien-do.js?v=5"></script>
-<script src="./giao-dien.js?v=5"></script>
-<script src="./luyen-de.js?v=5"></script>
-<script src="./ung-dung.js?v=5"></script>
+<script src="./thu-vien.js?v=6"></script>
+<script src="./quy-chieu.js?v=6"></script>
+<script src="./du-lieu.js?v=6"></script>
+<script src="./tien-do.js?v=6"></script>
+<script src="./giao-dien.js?v=6"></script>
+<script src="./luyen-de.js?v=6"></script>
+<script src="./ung-dung.js?v=6"></script>
 </body>
 </html>

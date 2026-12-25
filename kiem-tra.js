@@ -93,6 +93,17 @@ b = TD.moBai({ part: 5, nhom: luyen, mode: "free" });
 TD.nopBai({ ...b, answers: Object.fromEntries(TD.nhomCau(b).map((n) => [n.nhom.questions[0].id, 0])) });
 assert(TD.doc().plan.xong["2:v0"] && !TD.doc().plan.xong["5:v1"]);
 
+// Hủy bài không lưu vào lịch sử; đề dự phòng vẫn mở được khi mất snapshot; nhóm rỗng trả về null
+assert.equal(TD.moBai({ nhom: [], mode: "free" }), null, "nhóm câu rỗng không được tạo bài lỗi");
+const truocHuy = TD.lichSu().length;
+const baiHuy = TD.moBai({ part: 5, mode: "free", tenBai: "Bài nháp" });
+assert(baiHuy && TD.dangLam()?.id === baiHuy.id);
+TD.huyBai(baiHuy.id);
+assert.equal(TD.dangLam(), null, "hủy bài phải xóa phiên đang làm");
+assert.equal(TD.lichSu().length, truocHuy, "hủy bài không được đẩy vào lịch sử");
+localStorage.removeItem("toeic:snapshot:" + baiHuy.version);
+assert(TD.banDe(baiHuy.version)?.groups?.length > 0, "mất snapshot vẫn phải dùng được đề gốc sẵn có");
+
 // Sao lưu rồi khôi phục phải ra y hệt; file hỏng và máy đầy không được làm mất dữ liệu
 const ban = TD.taoSaoLuu(), truoc = { ...localStorage };
 TD.chamThe(tu[0].term, 0);
